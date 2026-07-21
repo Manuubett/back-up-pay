@@ -1,0 +1,270 @@
+<!--
+  CBE Mark Sheet System - Manual Payments Admin
+  Copyright © 2026 Bett Emanuel — https://bett.website
+  PURPOSE: Private page for the owner to review manual M-Pesa payment
+  submissions (from manual-pay.html) against their own M-Pesa SMS, then
+  approve or reject. Protected by ADMIN_API_KEY — do not share this URL
+  or the key publicly.
+
+  UPDATE: now displays the customer's pasted raw M-Pesa message (if any)
+  so you can eyeball it against your own SMS before approving.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual Payments Admin | CBE Mark Sheet System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f0f2f8;--surface:#ffffff;--surf2:#f6f7fb;--surf3:#eef0f8;
+  --border:#dde1ef;--border2:#cdd2e8;--text:#0d1526;--text2:#4a5578;--text3:#8a95b0;
+  --accent:#1244b0;--accent-light:#e8eefb;
+  --green:#077b50;--green-bg:#e6f5ef;--green-tx:#055c3c;--green-bdr:#9adbc2;
+  --amber:#b45c0a;--amber-bg:#fef5e7;--amber-tx:#8a4208;
+  --red:#b91c1c;--red-bg:#fde8e8;--red-tx:#8b1616;
+  --r:12px;--r2:8px;--r3:6px;
+  --sh2:0 8px 32px rgba(12,28,80,.13),0 2px 8px rgba(12,28,80,.07);
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.5;}
+.page{max-width:880px;margin:0 auto;padding:28px 20px 60px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+.hd-title{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700}
+.hd-sub{font-size:12px;color:var(--text3);margin-top:2px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{padding:8px 16px;border-radius:20px;font-size:12.5px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);color:var(--text2);background:var(--surface);}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.gate{max-width:380px;margin:80px auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh2);padding:28px;text-align:center}
+.gate h2{font-family:'Space Grotesk',sans-serif;font-size:17px;margin-bottom:14px}
+.gate input{width:100%;height:42px;padding:0 13px;border:1.5px solid var(--border);border-radius:var(--r2);font-size:13.5px;margin-bottom:12px;}
+.gate button{width:100%;height:42px;background:var(--accent);color:#fff;border:none;border-radius:var(--r2);font-weight:700;cursor:pointer}
+.list{display:flex;flex-direction:column;gap:12px}
+.pcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh2);padding:16px 18px;}
+.pcard-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.pcard-school{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700}
+.pcard-time{font-size:11px;color:var(--text3)}
+.badge{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.3px;}
+.badge.pending{background:var(--amber-bg);color:var(--amber-tx)}
+.badge.confirmed{background:var(--green-bg);color:var(--green-tx)}
+.badge.rejected{background:var(--red-bg);color:var(--red-tx)}
+.badge.verified_awaiting_account{background:var(--accent-light);color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-bottom:12px}
+.kv{font-size:12.5px}
+.kv .k{color:var(--text3);font-weight:600;display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
+.kv .v{color:var(--text);font-weight:600}
+.kv .v.mono{font-family:'DM Mono',monospace;color:var(--accent)}
+.raw-msg{background:var(--surf2);border:1px solid var(--border);border-radius:var(--r2);padding:10px 12px;margin-bottom:12px;}
+.raw-msg .k{color:var(--text3);font-weight:700;display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px}
+.raw-msg .v{font-family:'DM Mono',monospace;font-size:12px;color:var(--text2);line-height:1.6;white-space:pre-wrap;word-break:break-word;}
+.actions{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;height:38px;border-radius:var(--r2);font-weight:700;font-size:12.5px;cursor:pointer;border:none;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn-approve{background:var(--green);color:#fff}
+.btn-reject{background:var(--red-bg);color:var(--red-tx);border:1.5px solid #f8a0a0}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.empty{text-align:center;padding:50px 20px;color:var(--text3);font-size:13px}
+.refresh{background:none;border:1.5px solid var(--border);border-radius:var(--r2);padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--text2)}
+#tc{position:fixed;top:20px;right:18px;z-index:999;display:flex;flex-direction:column;gap:7px}
+.t{display:flex;align-items:center;gap:9px;padding:10px 16px;border-radius:var(--r2);font-size:13px;font-weight:600;box-shadow:var(--sh2);min-width:220px;max-width:340px;}
+.t.ok{background:#0a3d28;color:#e6f9ef;border-left:3px solid #22c55e}
+.t.err{background:#5c0f0f;color:#fde8e8;border-left:3px solid #ef4444}
+</style>
+</head>
+<body>
+<div id="tc"></div>
+
+<div id="gate" class="gate">
+  <h2>🔒 Enter Admin Key</h2>
+  <input id="adminKeyInput" type="password" placeholder="ADMIN_API_KEY">
+  <button onclick="unlock()">Unlock</button>
+</div>
+
+<div class="page" id="app" style="display:none">
+  <div class="hd">
+    <div>
+      <div class="hd-title">🧾 Manual Payments</div>
+      <div class="hd-sub">Verify each M-Pesa code against your own SMS before approving</div>
+    </div>
+    <button class="refresh" onclick="loadData()">↻ Refresh</button>
+  </div>
+  <div class="tabs">
+    <div class="tab active" id="tabPending" onclick="switchTab('pending')">Pending</div>
+    <div class="tab" id="tabHistory" onclick="switchTab('history')">History</div>
+  </div>
+  <div class="list" id="list"></div>
+</div>
+
+<script>
+const el = id => document.getElementById(id);
+const BACKEND = 'https://instasend-backend.onrender.com';
+let adminKey = '';
+let currentTab = 'pending';
+
+function toast(msg, type='ok'){
+  const t = document.createElement('div');
+  t.className = `t ${type}`;
+  t.innerHTML = `<span>${type==='ok'?'✅':'❌'}</span>${msg}`;
+  el('tc').appendChild(t);
+  setTimeout(()=>{ t.remove(); }, 3500);
+}
+
+function unlock(){
+  const key = el('adminKeyInput').value.trim();
+  if(!key){ toast('Enter your admin key', 'err'); return; }
+  adminKey = key;
+  sessionStorage.setItem('cbe_admin_key', key);
+  el('gate').style.display = 'none';
+  el('app').style.display  = '';
+  loadData();
+}
+
+// Convenience: persist within this browser tab session only (not
+// localStorage) so a refresh doesn't force re-entry, but closing the
+// tab clears it.
+(function tryRestore(){
+  const saved = sessionStorage.getItem('cbe_admin_key');
+  if(saved){
+    adminKey = saved;
+    el('gate').style.display = 'none';
+    el('app').style.display  = '';
+    loadData();
+  }
+})();
+
+function switchTab(tab){
+  currentTab = tab;
+  el('tabPending').classList.toggle('active', tab==='pending');
+  el('tabHistory').classList.toggle('active', tab==='history');
+  loadData();
+}
+
+function fmtDate(iso){
+  if(!iso) return '—';
+  try{ return new Date(iso).toLocaleString('en-KE', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); }
+  catch(e){ return iso; }
+}
+
+async function loadData(){
+  el('list').innerHTML = '<div class="empty">Loading…</div>';
+  const endpoint = currentTab === 'pending' ? 'pending' : 'history';
+  try{
+    const res  = await fetch(`${BACKEND}/api/manual-payments/${endpoint}`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ adminKey, limit: 50 })
+    });
+    const data = await res.json();
+
+    if(res.status === 401){
+      toast('Invalid admin key', 'err');
+      sessionStorage.removeItem('cbe_admin_key');
+      el('app').style.display = 'none';
+      el('gate').style.display = '';
+      return;
+    }
+    if(!res.ok){
+      el('list').innerHTML = `<div class="empty">Error: ${data.error || 'Failed to load'}</div>`;
+      return;
+    }
+
+    renderList(data.payments || []);
+  }catch(err){
+    el('list').innerHTML = `<div class="empty">Could not reach server: ${err.message}</div>`;
+  }
+}
+
+function renderList(payments){
+  if(payments.length === 0){
+    el('list').innerHTML = `<div class="empty">No ${currentTab} payments right now.</div>`;
+    return;
+  }
+  el('list').innerHTML = payments.map(p => `
+    <div class="pcard" data-id="${p.id}">
+      <div class="pcard-top">
+        <div>
+          <div class="pcard-school">${escapeHtml(p.schoolName || p.schoolId || 'Unknown school')}</div>
+          <div class="pcard-time">${fmtDate(p.submittedAt)}</div>
+        </div>
+        <span class="badge ${p.status}">${p.status.replace(/_/g,' ')}</span>
+      </div>
+      <div class="grid">
+        <div class="kv"><span class="k">Phone</span><span class="v mono">${escapeHtml(p.phone || '—')}</span></div>
+        <div class="kv"><span class="k">Plan</span><span class="v">${escapeHtml(p.plan || '—')}</span></div>
+        <div class="kv"><span class="k">Amount</span><span class="v">Ksh ${p.amount ?? '—'}</span></div>
+        <div class="kv"><span class="k">M-Pesa Code</span><span class="v mono">${escapeHtml(p.mpesaCode || '—')}</span></div>
+        <div class="kv"><span class="k">School ID</span><span class="v mono">${escapeHtml(p.schoolId || 'none (new registration)')}</span></div>
+        <div class="kv"><span class="k">Type</span><span class="v">${escapeHtml(p.type || '—')}</span></div>
+      </div>
+      ${p.rawMessage ? `
+        <div class="raw-msg">
+          <span class="k">📩 Pasted M-Pesa Message</span>
+          <span class="v">${escapeHtml(p.rawMessage)}</span>
+        </div>
+      ` : ''}
+      ${p.status === 'pending' ? `
+        <div class="actions">
+          <button class="btn btn-approve" onclick="approve('${p.id}', this)">✅ Approve &amp; Activate</button>
+          <button class="btn btn-reject" onclick="reject('${p.id}', this)">✕ Reject</button>
+        </div>
+      ` : (p.rejectionNote ? `<div class="pcard-time" style="margin-top:8px">Note: ${escapeHtml(p.rejectionNote)}</div>` : '')}
+    </div>
+  `).join('');
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function approve(id, btn){
+  if(!confirm('Confirm: you have checked your M-Pesa SMS and this code is genuine. Approve and activate this subscription?')) return;
+  btn.disabled = true;
+  btn.textContent = 'Approving…';
+  try{
+    const res  = await fetch(`${BACKEND}/api/manual-payments/approve`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ adminKey, id, action:'approve' })
+    });
+    const data = await res.json();
+    if(!res.ok){
+      toast(data.message || data.error || 'Approve failed', 'err');
+      btn.disabled = false; btn.textContent = '✅ Approve & Activate';
+      return;
+    }
+    toast(data.message || 'Approved', 'ok');
+    loadData();
+  }catch(err){
+    toast('Network error: ' + err.message, 'err');
+    btn.disabled = false; btn.textContent = '✅ Approve & Activate';
+  }
+}
+
+async function reject(id, btn){
+  const note = prompt('Reason for rejecting (optional):', '');
+  if(note === null) return; // cancelled
+  btn.disabled = true;
+  btn.textContent = 'Rejecting…';
+  try{
+    const res  = await fetch(`${BACKEND}/api/manual-payments/approve`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ adminKey, id, action:'reject', note })
+    });
+    const data = await res.json();
+    if(!res.ok){
+      toast(data.message || data.error || 'Reject failed', 'err');
+      btn.disabled = false; btn.textContent = '✕ Reject';
+      return;
+    }
+    toast(data.message || 'Rejected', 'ok');
+    loadData();
+  }catch(err){
+    toast('Network error: ' + err.message, 'err');
+    btn.disabled = false; btn.textContent = '✕ Reject';
+  }
+}
+</script>
+</body>
+</html>
